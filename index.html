@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Hearthstone Simulator - Phase 1</title>
+
+<style>
+body { font-family: Arial; background:#1e1e2f; color:white; }
+.container { display:flex; gap:20px; }
+
+.column { width:33%; }
+.zone { border:1px solid #555; padding:10px; min-height:150px; }
+
+.card {
+  background:#3a3a5a;
+  border-radius:8px;
+  padding:8px;
+  margin:5px;
+  cursor:pointer;
+}
+
+button { margin:5px; padding:5px 10px; }
+</style>
+</head>
+
+<body>
+
+<h1>🔥 Hearthstone Simulator — Phase 1</h1>
+
+<div class="container">
+
+<!-- COLLECTION -->
+<div class="column">
+  <h2>📚 Cartes</h2>
+  <div id="collection" class="zone"></div>
+</div>
+
+<!-- DECK -->
+<div class="column">
+  <h2>🧱 Deck (<span id="deckCount">0</span>/30)</h2>
+  <div id="deck" class="zone"></div>
+  <button onclick="startGame()">▶️ Lancer la partie</button>
+</div>
+
+<!-- GAME -->
+<div class="column">
+  <h2>🎮 Partie</h2>
+  <p>Mana: <span id="mana"></span></p>
+
+  <button onclick="draw()">Piocher</button>
+  <button onclick="endTurn()">Fin du tour</button>
+
+  <h3>Main</h3>
+  <div id="hand" class="zone"></div>
+
+  <h3>Plateau</h3>
+  <div id="board" class="zone"></div>
+</div>
+
+</div>
+
+<script>
+// ===== CARTES =====
+const ALL_CARDS = [
+  { name: "Yeti noroît", cost: 4, type: "minion", attack: 4, hp: 5 },
+  { name: "Ogre rochepoing", cost: 6, type: "minion", attack: 6, hp: 7 },
+  { name: "Gnome lépreux", cost: 1, type: "minion", attack: 2, hp: 1 },
+  { name: "Boules de feu", cost: 4, type: "spell", effect: (game) => alert("6 dégâts !") }
+];
+
+let deck = [];
+let game = null;
+
+// ===== GAME ENGINE =====
+class Game {
+  constructor(deck) {
+    this.deck = shuffle([...deck]);
+    this.hand = [];
+    this.board = [];
+    this.mana = 1;
+    this.maxMana = 1;
+  }
+
+  draw() {
+    if (this.deck.length === 0) return;
+    this.hand.push(this.deck.pop());
+  }
+
+  playCard(index) {
+    const card = this.hand[index];
+    if (card.cost > this.mana) {
+      alert("Pas assez de mana !");
+      return;
+    }
+
+    this.mana -= card.cost;
+    this.hand.splice(index, 1);
+
+    if (card.type === "minion") {
+      this.board.push({ ...card });
+    }
+
+    if (card.type === "spell") {
+      card.effect(this);
+    }
+  }
+
+  endTurn() {
+    this.maxMana = Math.min(10, this.maxMana + 1);
+    this.mana = this.maxMana;
+    this.draw();
+  }
+}
+
+// ===== DECKBUILDER =====
+function renderCollection() {
+  const el = document.getElementById("collection");
+  el.innerHTML = "";
+
+  ALL_CARDS.forEach(card => {
+    const div = createCard(card, () => addToDeck(card));
+    el.appendChild(div);
+  });
+}
+
+function addToDeck(card) {
+  if (deck.length >= 30) return alert("Deck plein !");
+  
+  const count = deck.filter(c => c.name === card.name).length;
+  if (count >= 2) return alert("Max 2 copies !");
+
+  deck.push(card);
+  renderDeck();
+}
+
+function renderDeck() {
+  const el = document.getElementById("deck");
+  el.innerHTML = "";
+
+  deck.forEach((card, i) => {
+    el.appendChild(createCard(card, () => removeFromDeck(i)));
+  });
+
+  document.getElementById("deckCount").innerText = deck.length;
+}
+
+function removeFromDeck(i) {
+  deck.splice(i, 1);
+  renderDeck();
+}
+
+// ===== GAME UI =====
+function startGame() {
+  if (deck.length === 0) return alert("Deck vide !");
+  game = new Game(deck);
+
+  document.getElementById("hand").innerHTML = "";
+  document.getElementById("board").innerHTML = "";
+
+  for (let i = 0; i < 3; i++) game.draw();
+
+  renderGame();
+}
+
+function draw() {
+  game.draw();
+  renderGame();
+}
+
+function endTurn() {
+  game.endTurn();
+  renderGame();
+}
+
+function renderGame() {
+  document.getElementById("mana").innerText = game.mana + "/" + game.maxMana;
+
+  const handEl = document.getElementById("hand");
+  handEl.innerHTML = "";
+
+  game.hand.forEach((card, i) => {
+    handEl.appendChild(createCard(card, () => {
+      game.playCard(i);
+      renderGame();
+    }));
+  });
+
+  const boardEl = document.getElementById("board");
+  boardEl.innerHTML = "";
+
+  game.board.forEach(card => {
+    const div = document.createElement("div");
+    div.className = "card";
+    div.innerHTML = `<strong>${card.name}</strong><br>${card.attack}/${card.hp}`;
+    boardEl.appendChild(div);
+  });
+}
+
+// ===== UTILS =====
+function createCard(card, onClick) {
+  const div = document.createElement("div");
+  div.className = "card";
+  div.innerHTML = `
+    <strong>${card.name}</strong><br>
+    Coût: ${card.cost}
+  `;
+  div.onclick = onClick;
+  return div;
+}
+
+function shuffle(array) {
+  return array.sort(() => Math.random() - 0.5);
+}
+
+// INIT
+renderCollection();
+</script>
+
+</body>
+</html>
